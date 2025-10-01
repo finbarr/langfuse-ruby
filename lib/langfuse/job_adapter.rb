@@ -29,7 +29,9 @@ module Langfuse
         raise "Sidekiq support not loaded. Add: require 'langfuse-ruby/sidekiq' to your code"
       end
 
-      Langfuse::BatchWorker.perform_async(event_hashes)
+      # Sidekiq 8+ requires all job arguments to be JSON-native types (strings, not symbols)
+      stringified_events = event_hashes.map { |event| stringify_keys(event) }
+      Langfuse::BatchWorker.perform_async(stringified_events)
     end
 
     def enqueue_active_job(event_hashes)
@@ -43,6 +45,18 @@ module Langfuse
     def enqueue_synchronous(event_hashes)
       # Direct synchronous processing
       ApiClient.new(Langfuse.configuration).ingest(event_hashes)
+    end
+
+    # Recursively converts all hash keys to strings for JSON serialization
+    def stringify_keys(value)
+      case value
+      when Hash
+        value.transform_keys(&:to_s).transform_values { |v| stringify_keys(v) }
+      when Array
+        value.map { |v| stringify_keys(v) }
+      else
+        value
+      end
     end
   end
 end
