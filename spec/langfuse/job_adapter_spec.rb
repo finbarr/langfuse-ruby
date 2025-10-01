@@ -58,10 +58,37 @@ RSpec.describe Langfuse::JobAdapter do
           stub_const('Langfuse::BatchWorker', batch_worker)
         end
 
-        it 'enqueues to Sidekiq' do
-          allow(Langfuse::BatchWorker).to receive(:perform_async).with(event_hashes)
+        it 'enqueues to Sidekiq with stringified keys' do
+          stringified_events = [
+            { 'id' => 'event-1', 'type' => 'trace', 'body' => { 'name' => 'test' } }
+          ]
+          allow(Langfuse::BatchWorker).to receive(:perform_async).with(stringified_events)
           adapter.enqueue(event_hashes)
-          expect(Langfuse::BatchWorker).to have_received(:perform_async).with(event_hashes)
+          expect(Langfuse::BatchWorker).to have_received(:perform_async).with(stringified_events)
+        end
+
+        it 'recursively stringifies nested hash keys' do
+          nested_events = [
+            { id: 'event-1', metadata: { user: { name: 'John', role: :admin } } }
+          ]
+          stringified = [
+            { 'id' => 'event-1', 'metadata' => { 'user' => { 'name' => 'John', 'role' => :admin } } }
+          ]
+          allow(Langfuse::BatchWorker).to receive(:perform_async).with(stringified)
+          adapter.enqueue(nested_events)
+          expect(Langfuse::BatchWorker).to have_received(:perform_async).with(stringified)
+        end
+
+        it 'handles arrays of hashes' do
+          array_events = [
+            { id: 'event-1', items: [{ key: 'value' }, { key: 'value2' }] }
+          ]
+          stringified = [
+            { 'id' => 'event-1', 'items' => [{ 'key' => 'value' }, { 'key' => 'value2' }] }
+          ]
+          allow(Langfuse::BatchWorker).to receive(:perform_async).with(stringified)
+          adapter.enqueue(array_events)
+          expect(Langfuse::BatchWorker).to have_received(:perform_async).with(stringified)
         end
       end
 
