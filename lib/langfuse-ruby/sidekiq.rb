@@ -12,7 +12,7 @@ module Langfuse
   class BatchWorker
     include Sidekiq::Worker
 
-    sidekiq_options queue: proc { Langfuse.configuration.queue_name }, retry: 5, backtrace: true
+    sidekiq_options queue: Langfuse.configuration.queue_name, retry: 5, backtrace: true
 
     sidekiq_retry_in do |count|
       10 * (count + 1) # 10s, 20s, 30s, 40s, 50s
